@@ -1,6 +1,6 @@
 import {
   Armchair, Bath, BedDouble, Box, Camera, Check, ChevronDown, DoorOpen, Ellipsis,
-  FileDown, FileUp, House, Map as MapIcon, Redo2, RotateCcw, Sofa, Trees, Undo2,
+  FileDown, FileUp, FolderOpen, House, Map as MapIcon, Redo2, RotateCcw, ShoppingBag, Sofa, SquareDashed, Trees, Undo2,
 } from 'lucide-react'
 import { interiorArea, rooms, roomIds, type Scope } from '../../data/apartment.ts'
 import type { Mode } from '../../scene/camera/View.ts'
@@ -8,7 +8,7 @@ import { IconButton } from './IconButton.tsx'
 
 const icons = { all: House, living: Sofa, hall: DoorOpen, balcony: Trees, bedroom: BedDouble, bath: Bath }
 const scopes: Scope[] = ['all', ...roomIds]
-export type Menu = 'rooms' | 'more' | 'color' | null
+export type Menu = 'rooms' | 'more' | 'color' | 'lighting' | null
 
 interface Props {
   room: Scope
@@ -25,6 +25,9 @@ interface Props {
   download: () => void
   load: () => void
   reset: () => void
+  empty: () => void
+  layouts: () => void
+  shopping: () => void
   saved: boolean
 }
 
@@ -63,16 +66,22 @@ export function Toolbar(p: Props) {
           <IconButton label="Undo" icon={Undo2} disabled={!p.undo} onClick={p.undo} />
           <IconButton label="Redo" icon={Redo2} disabled={!p.redo} onClick={p.redo} />
           <span className="divider"/>
+          <IconButton className="layout-button" label="Saved layouts" icon={FolderOpen} onClick={p.layouts}/>
+          <IconButton className="list-button" label="Shopping list" icon={ShoppingBag} onClick={p.shopping}/>
           <IconButton className="camera-button" label="Save a photo" icon={Camera} onClick={p.snapshot}/>
           <IconButton label="More options" icon={Ellipsis} aria-expanded={p.menu === 'more'}
             onClick={() => p.setMenu(p.menu === 'more' ? null : 'more')} />
         </div>
         {p.menu === 'more' && <div className="popover surface options">
           <p><span className={p.saved ? 'saved' : 'unsaved'}/>{p.saved ? 'Saved on this device' : 'Local save unavailable'}</p>
+          <button onClick={p.layouts}><FolderOpen size={17}/>Save & compare layouts</button>
+          <button onClick={p.shopping}><ShoppingBag size={17}/>Shopping list</button>
           <button className="mobile-camera" onClick={p.snapshot}><Camera size={17}/>Save a photo</button>
           <button onClick={p.download}><FileDown size={17}/>Download design</button>
           <button onClick={p.load}><FileUp size={17}/>Open design</button>
-          <button onClick={p.reset}><RotateCcw size={17}/>Restore original</button>
+          <hr/>
+          <button onClick={p.empty}><SquareDashed size={17}/>Start empty</button>
+          <button onClick={p.reset}><RotateCcw size={17}/>Start furnished</button>
         </div>}
       </div>
       {!p.designing && <button className="primary redesign" onClick={p.redesign}><Armchair size={18}/>Redesign</button>}

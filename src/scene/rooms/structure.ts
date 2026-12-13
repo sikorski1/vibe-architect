@@ -68,8 +68,8 @@ export function flooring(materials: Materials, finishes: Design['finishes']) {
   for (const id of roomIds) {
     const { floor, direction } = finishes[id]
     const map = floors[floor].map
-    const scale = map === 'wooden_floor_02' ? 3.08 : map === 'wood_floor' ? 1.9 : 2.4
-    const angle = map === 'wood_floor' ? 90 : map === 'herringbone' ? 45 : 0
+    const scale = map === 'lazaro' ? 2.44 : map === 'wooden_floor_02' ? 3.08 : map === 'wood_floor' ? 1.9 : 2.4
+    const angle = map === 'wood_floor' ? 90 : map === 'herringbone' || map === 'lazaro' ? 45 : 0
     for (const section of rooms[id].sections) {
       const mesh = new Mesh(floorSection(section, scale, angle + direction), materials.floor(floor))
       mesh.receiveShadow = true

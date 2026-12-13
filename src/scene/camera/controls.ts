@@ -1,6 +1,6 @@
 import { roomAt } from '../../data/apartment.ts'
 import type { Item } from '../../data/catalog.ts'
-import { placementIssue } from '../../data/placement.ts'
+import { placementIssue, snapPlacement } from '../../data/placement.ts'
 import type { Apartment } from '../Apartment.ts'
 
 type Pointer = { x: number, y: number }
@@ -25,6 +25,7 @@ export function controls(editor: Apartment) {
 
   function cancel() {
     if (drag?.item) {
+      editor.showAlignment()
       editor.position(drag.item)
       editor.highlight(editor.state.design.items.find(item => item.id === editor.state.selected))
       editor.request()
@@ -75,14 +76,15 @@ export function controls(editor: Apartment) {
     if (drag.item) {
       const original = editor.aim(drag.start.x, drag.start.y)
       const point = editor.aim(x, y)
-      const snap = e.altKey ? 100 : 20
-      const candidate = {
-        ...drag.item,
-        x: Math.round((drag.item.x + point.x - original.x) * snap) / snap,
-        z: Math.round((drag.item.z + point.z - original.z) * snap) / snap,
-      }
+      const { design, snap } = editor.state
+      const grid = snap && !e.altKey ? 20 : 100
+      const pointer = { x: drag.item.x + point.x - original.x, z: drag.item.z + point.z - original.z }
+      const pointOnGrid = { ...drag.item, x: Math.round(pointer.x * grid) / grid, z: Math.round(pointer.z * grid) / grid }
+      const result = snap && !e.altKey ? snapPlacement(pointOnGrid, design.items, design.fixtures, pointer) : undefined
+      const candidate = result?.item ?? pointOnGrid
+      editor.showAlignment(result)
       drag.candidate = candidate
-      drag.issue = placementIssue(candidate, editor.state.design.items)
+      drag.issue = placementIssue(candidate, design.items, design.fixtures)
       editor.position(candidate)
       editor.highlight(candidate, !!drag.issue)
       canvas.style.cursor = drag.issue ? 'not-allowed' : 'grabbing'
@@ -99,6 +101,7 @@ export function controls(editor: Apartment) {
     drag = undefined
     canvas.style.cursor = ''
     if (item && candidate) {
+      editor.showAlignment()
       if (issue) {
         editor.position(item)
         editor.highlight(item)

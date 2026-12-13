@@ -1,13 +1,19 @@
-import { Check, Crosshair, Grid2X2, Layers2, Minus, Mouse, Palette, Plus, Ruler, Sun, Sunset } from 'lucide-react'
+import { Check, Crosshair, Grid2X2, LampDesk, Layers2, Magnet, Minus, Mouse, Palette, Plus, Ruler, Sun, Sunrise, Sunset } from 'lucide-react'
 import { roomIds, type Scope } from '../../data/apartment.ts'
 import type { Design } from '../../data/design.ts'
 import { looks, roomFinish, type Look } from '../../data/finishes.ts'
 import type { SceneState } from '../../scene/Apartment.ts'
+import { lighting, type LightMode } from '../../scene/lighting/studio.ts'
+import type { Menu } from './Toolbar.tsx'
 import { IconButton } from './IconButton.tsx'
 
 interface ToolsProps {
   state: SceneState
-  light: () => void
+  menu: Menu
+  setMenu: (menu: Menu) => void
+  setLight: (mode: LightMode) => void
+  setOrientation: (orientation: number) => void
+  toggleSnap: () => void
   walls: () => void
   zoom: (rate: number) => void
   fit: () => void
@@ -15,13 +21,35 @@ interface ToolsProps {
   help: () => void
 }
 
-export function StudioTools({ state, light, walls, zoom, fit, measure, help }: ToolsProps) {
+const icons = { studio: LampDesk, morning: Sunrise, afternoon: Sun, evening: Sunset }
+
+export function StudioTools({ state, menu, setMenu, setLight, setOrientation, toggleSnap, walls, zoom, fit, measure, help }: ToolsProps) {
   const plan = state.mode === 'plan'
   const wallTitle = { cutaway: 'Show full walls', full: 'Lower walls', low: 'Show cutaway walls' }
   return <>
     <nav className="view-tools surface" aria-label="View controls">
-      <IconButton label={state.warm ? 'Daylight' : 'Golden hour'} icon={state.warm ? Sunset : Sun}
-        aria-pressed={state.warm} onClick={light}/>
+      <div className="anchor" data-menu="lighting">
+        <IconButton label="Lighting" icon={state.light === 'studio' ? Sun : icons[state.light]}
+          aria-expanded={menu === 'lighting'} aria-pressed={state.light !== 'studio'}
+          onClick={() => setMenu(menu === 'lighting' ? null : 'lighting')}/>
+        {menu === 'lighting' && <section className="sunlight surface">
+          <h3>Lighting</h3>
+          {(Object.keys(lighting) as LightMode[]).map(id => {
+            const Icon = icons[id]
+            return <button key={id} aria-pressed={state.light === id} onClick={() => setLight(id)}>
+              <Icon size={17}/>{lighting[id].name}{state.light === id && <Check size={16}/>}
+            </button>
+          })}
+          <label>Balcony faces
+            <select value={state.orientation} onChange={event => setOrientation(Number(event.target.value))}>
+              <option value="0">West</option><option value="90">North</option>
+              <option value="180">East</option><option value="270">South</option>
+            </select>
+          </label>
+          <p>Approximate sunlight through the windows. Studio uses even lighting.</p>
+        </section>}
+      </div>
+      <IconButton label="Magnetic snapping" icon={Magnet} aria-pressed={state.snap} onClick={toggleSnap}/>
       {plan
         ? <IconButton label="Show measurements" icon={Ruler} onClick={measure} aria-pressed={state.dimensions}/>
         : <IconButton label={wallTitle[state.walls]} icon={Layers2} onClick={walls} aria-pressed={state.walls !== 'cutaway'}/>}
@@ -53,7 +81,7 @@ export function Looks({ finishes, room, choose, colors, floors }: LooksProps) {
         const current = ids.every(id => {
           const f = finishes[id]
           const preset = roomFinish(look, id)
-          return f.accent === preset.accent && f.wall === preset.wall && f.wood === preset.wood &&
+          return !Object.keys(f.walls ?? {}).length && f.accent === preset.accent && f.wall === preset.wall && f.wood === preset.wood &&
             f.floor === preset.floor && f.fabric === preset.fabric && f.direction === preset.direction
         })
         return <button key={look.id} onClick={() => choose(look)} aria-pressed={current}

@@ -2,7 +2,7 @@ import {
   CanvasTexture, Color, DoubleSide, MeshBasicMaterial, MeshStandardMaterial, RepeatWrapping,
   SRGBColorSpace, Texture, TextureLoader, type Material,
 } from 'three'
-import { floors, type Floor } from '../data/finishes.ts'
+import { floors, materialUrl, type Floor } from '../data/finishes.ts'
 
 export function randomSequence(seed: number) {
   return () => {
@@ -24,7 +24,7 @@ export function paintMap(size: number, draw: (ctx: CanvasRenderingContext2D) => 
 
 const neutral: Record<string, string> = {
   wood_floor: '#936e50', wooden_floor_02: '#cc9c75', oak_veneer_01: '#b1885e',
-  herringbone: '#a77f59', rough_linen: '#9ab4d6', stone: '#d3d3d3', terrazzo: '#d2d2d2',
+  herringbone: '#a77f59', lazaro: '#9f7e58', rough_linen: '#9ab4d6', stone: '#d3d3d3', terrazzo: '#d2d2d2',
   hessian_380: '#b29370', wool_boucle: '#8a8072',
 }
 
@@ -35,8 +35,7 @@ export class Materials {
   async load() {
     const loader = new TextureLoader()
     await Promise.all(Object.keys(neutral).map(async name => {
-      const url = new URL(`../resources/materials/${name}.webp`, import.meta.url)
-      const texture = await loader.loadAsync(url.href).catch(() => null)
+      const texture = await loader.loadAsync(materialUrl(name)).catch(() => null)
       if (!texture) return // Keep the surface's base color if a texture is unavailable.
       texture.colorSpace = SRGBColorSpace
       texture.wrapS = texture.wrapT = RepeatWrapping

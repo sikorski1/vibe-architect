@@ -1,5 +1,5 @@
-import { doorClearances, fittings, partitions, roomAt, roomBounds, rooms, type Rect, type RoomId, type Scope } from './apartment.ts'
-import { products, type Item, type Model } from './catalog.ts'
+import { doorClearances, fixtureIds, fixtureRect, partitions, radiators, type FixtureId, roomAt, roomBounds, rooms, type Rect, type RoomId, type Scope } from './apartment.ts'
+import { isRug, itemProduct, type Item } from './catalog.ts'
 
 type Footprint = {
   x: number
@@ -11,9 +11,9 @@ type Footprint = {
   round: boolean
 }
 
-export function footprint({ model, x, z, angle }: Omit<Item, 'id'>): Footprint {
+export function footprint({ model, custom, x, z, angle }: Omit<Item, 'id'>): Footprint {
   const rad = angle * Math.PI / 180
-  const { width, depth } = products[model]
+  const { width, depth } = itemProduct({ model, custom })
   return {
     x, z, w: width / 200, d: depth / 200, cos: Math.cos(rad), sin: Math.sin(rad),
     round: ['docksta', 'gladom', 'arstid', 'fejka', 'monstera'].includes(model),
@@ -27,7 +27,16 @@ function rectangle([left, top, right, bottom]: Rect): Footprint {
   }
 }
 
-const obstacles = [...partitions, ...fittings].map(rectangle)
+const walls = partitions.map(rectangle)
+const permanent = [...walls, ...radiators.map(rectangle)]
+const fixed = fixtureIds.flatMap(id => {
+  const rect = fixtureRect(id)
+  return rect ? [{ id, box: rectangle(rect) }] : []
+})
+
+function obstacles(ids: FixtureId[]) {
+  return [...permanent, ...fixed.filter(f => ids.includes(f.id)).map(f => f.box)]
+}
 const doors = doorClearances.map(rectangle)
 const balcony = rectangle(rooms.balcony.sections[0])
 const interior = rectangle([0, 0, 11.7, 5.65])
@@ -78,48 +87,52 @@ function rayDistance(origin: Footprint, dx: number, dz: number, target: Footprin
 
 export type Clearance = { x: number, z: number, dx: number, dz: number, gap: number }
 
-export function clearanceGuides(item: Item, items: Item[]): Clearance[] {
+export function clearanceGuides(item: Item, items: Item[], ids = fixtureIds): Clearance[] {
   const box = footprint(item)
   const { cos, sin, w, d } = box
   const neighbors = items.filter(other => other.id !== item.id &&
-    (other.model === 'lohals') === (item.model === 'lohals'))
-  const targets = [item.x < 0 ? balcony : interior, ...obstacles, ...neighbors.map(footprint)]
+    isRug(other) === isRug(item))
+  const targets = [item.x < 0 ? balcony : interior, ...obstacles(ids), ...neighbors.map(footprint)]
   return [[cos, -sin, w], [-cos, sin, w], [sin, cos, d], [-sin, -cos, d]].map(([dx, dz, half]) => {
     const distance = Math.min(...targets.map(target => rayDistance(box, dx, dz, target)))
     return { x: box.x + dx * half, z: box.z + dz * half, dx, dz, gap: Math.max(0, distance - half) }
   })
 }
 
-export function placementIssue(item: Item, items: Item[]) {
+export function placementIssue(item: Item, items: Item[], ids = fixtureIds) {
+  return checkPlacement(item, items, obstacles(ids))
+}
+
+function checkPlacement(item: Item, items: Item[], obstacles: Footprint[]) {
   const box = footprint(item)
   const space = item.x < 0 ? balcony : interior
-  const w = box.round ? box.w : Math.abs(box.cos) * box.w + Math.abs(box.sin) * box.d
-  const d = box.round ? box.d : Math.abs(box.sin) * box.w + Math.abs(box.cos) * box.d
+  const { w, d } = extents(box)
   if (Math.abs(box.x - space.x) + w > space.w + epsilon ||
       Math.abs(box.z - space.z) + d > space.d + epsilon ||
       obstacles.some(other => overlaps(box, other))) return 'Outside the usable floor'
-  const rug = item.model === 'lohals'
+  const rug = isRug(item)
   if (!rug && doors.some(other => overlaps(box, other))) return 'Keep the doorway clear'
   const hit = items.find(other => other.id !== item.id &&
-    (other.model === 'lohals') === rug && overlaps(box, footprint(other)))
-  if (hit) return 'Overlaps ' + products[hit.model].name
+    isRug(other) === rug && overlaps(box, footprint(other)))
+  if (hit) return 'Overlaps ' + itemProduct(hit).name
   return null
 }
 
-const preferred: Partial<Record<Model, RoomId>> = {
+const preferred: Partial<Record<Item['model'], RoomId>> = {
   tarnkullen: 'bedroom', tarva: 'bedroom', slattum: 'bedroom', tonstad: 'bedroom',
   kleppstad: 'bedroom', tarno: 'balcony', tarnoChair: 'balcony', enhet: 'bath',
 }
 
-export function findSpace(items: Item[], model: Model, scope: Scope, source?: Item) {
-  const primary = source ? roomAt(source.x, source.z) : preferred[model]
+export function findSpace(items: Item[], model: Item['model'], scope: Scope, source?: Item, ids = fixtureIds) {
+  const blocked = obstacles(ids)
+  const primary = source?.id ? roomAt(source.x, source.z) : preferred[model]
   const order: RoomId[] = scope === 'all'
     ? [...new Set<RoomId>([primary ?? 'living', 'living', 'bedroom', 'hall', 'bath', 'balcony'])]
     : [scope]
   for (const id of order) {
     const [l, t, r, b] = roomBounds(id)
-    const targetX = source?.x ?? (l + r) / 2
-    const targetZ = source?.z ?? (t + b) / 2
+    const targetX = source?.id ? source.x : (l + r) / 2
+    const targetZ = source?.id ? source.z : (t + b) / 2
     const item: Item = { ...source, id: '', model, x: 0, z: 0, angle: source?.angle ?? 0 }
     let closest = Infinity
     let best: Item | undefined
@@ -131,7 +144,7 @@ export function findSpace(items: Item[], model: Model, scope: Scope, source?: It
         if (score >= closest || roomAt(item.x, item.z) !== id) continue
         for (const offset of [0, 90]) {
           item.angle = ((source?.angle ?? 0) + offset) % 360
-          if (!placementIssue(item, items)) {
+          if (!checkPlacement(item, items, blocked)) {
             closest = score
             best = { ...item }
             break
@@ -141,4 +154,127 @@ export function findSpace(items: Item[], model: Model, scope: Scope, source?: It
     }
     if (best) return best
   }
+}
+
+function extents(box: Footprint) {
+  const c = Math.abs(box.cos), s = Math.abs(box.sin)
+  return box.round ? { w: box.w, d: box.d } : { w: box.w * c + box.d * s, d: box.w * s + box.d * c }
+}
+
+// Sweep a footprint along a plan axis until it touches a structural wall.
+// Projecting both rectangles onto their four axes also covers diagonal pieces.
+function contact(a: Footprint, b: Footprint, dx: number, dz: number) {
+  const x = b.x - a.x, z = b.z - a.z
+  if (a.round) {
+    const side = Math.max(0, dx ? Math.abs(z) - b.d : Math.abs(x) - b.w)
+    if (side >= a.w) return Infinity
+    const toSide = x * dx + z * dz - (dx ? b.w : b.d)
+    return toSide >= -epsilon ? toSide - Math.sqrt(a.w ** 2 - side ** 2) : Infinity
+  }
+  let enter = -Infinity, exit = Infinity
+  for (const [u, v] of [[1, 0], [0, 1], [a.cos, -a.sin], [a.sin, a.cos]]) {
+    const projection = u * x + v * z
+    const span = Math.abs(u) * b.w + Math.abs(v) * b.d +
+      Math.abs(u * a.cos - v * a.sin) * a.w + Math.abs(u * a.sin + v * a.cos) * a.d
+    const speed = u * dx + v * dz
+    if (Math.abs(speed) < epsilon) {
+      if (Math.abs(projection) >= span - epsilon) return Infinity
+    } else {
+      enter = Math.max(enter, projection / speed - span / Math.abs(speed))
+      exit = Math.min(exit, projection / speed + span / Math.abs(speed))
+    }
+  }
+  // Turning a piece may put a corner through a wall before a new offset
+  // is applied. Retain the penetration depth only for the wall ahead.
+  if (enter < 0 && x * dx + z * dz < (dx ? b.w : b.d) - epsilon) return Infinity
+  return exit > Math.max(0, enter) + epsilon ? enter : Infinity
+}
+
+export const directions = {
+  Left: [-1, 0], Right: [1, 0], Top: [0, -1], Bottom: [0, 1],
+} as const
+export type Side = keyof typeof directions
+
+function signedGap(item: Item, side: Side) {
+  const [dx, dz] = directions[side]
+  const box = footprint(item)
+  const { w, d } = extents(box)
+  const space = item.x < 0 ? balcony : interior
+  const edge = dx ? space.w - w + (space.x - item.x) * dx : space.d - d + (space.z - item.z) * dz
+  return Math.min(edge, ...walls.map(wall => contact(box, wall, dx, dz)))
+}
+
+export function wallDistance(item: Item, side: Side) {
+  return Math.max(0, signedGap(item, side))
+}
+
+export function positionFromWall(item: Item, side: Side, cm: number): Item {
+  const [dx, dz] = directions[side]
+  const shift = signedGap(item, side) - cm / 100
+  return { ...item, x: item.x + shift * dx, z: item.z + shift * dz }
+}
+
+type Match = { center: number, edge: number, start: number, end: number }
+export type Snap = { item: Item, x?: Match, z?: Match }
+
+// Compare distances before grid rounding. A 5 cm grid would otherwise move
+// some targets away from the magnet and attract others from too far away.
+export function snapPlacement(item: Item, items: Item[], ids = fixtureIds, pointer: Pick<Item, 'x' | 'z'> = item): Snap {
+  const box = footprint(item)
+  const { w, d } = extents(box)
+  const blocked = obstacles(ids)
+  const space = item.x < 0 ? balcony : interior
+  const xs: Match[] = [], zs: Match[] = []
+  const near = .06
+
+  // Keep the edge that caused each snap so the renderer can show a guide
+  // between the two matching surfaces while the pointer is down.
+  function align(target: Footprint, kind: 'boundary' | 'fixed' | 'item') {
+    const e = extents(target)
+    const gapX = Math.abs(box.x - target.x) - w - e.w
+    const gapZ = Math.abs(box.z - target.z) - d - e.d
+    if (gapX > .6 || gapZ > .6) return
+    const neighbor = kind === 'item'
+    const minX = neighbor ? Math.min(target.x - e.w, box.x - w) : box.x - w
+    const maxX = neighbor ? Math.max(target.x + e.w, box.x + w) : box.x + w
+    const minZ = neighbor ? Math.min(target.z - e.d, box.z - d) : box.z - d
+    const maxZ = neighbor ? Math.max(target.z + e.d, box.z + d) : box.z + d
+    function x(center: number, edge: number) {
+      if (Math.abs(center - pointer.x) <= near + epsilon) xs.push({ center, edge, start: minZ, end: maxZ })
+    }
+    function z(center: number, edge: number) {
+      if (Math.abs(center - pointer.z) <= near + epsilon) zs.push({ center, edge, start: minX, end: maxX })
+    }
+    for (const sign of [-1, 1]) {
+      const left = target.x + sign * e.w, top = target.z + sign * e.d
+      if (kind !== 'boundary') {
+        if (gapZ <= near) x(left + sign * w, left)
+        if (gapX <= near) z(top + sign * d, top)
+      }
+      if (kind !== 'fixed') {
+        x(left - sign * w, left)
+        z(top - sign * d, top)
+      }
+    }
+    if (neighbor) {
+      x(target.x, target.x)
+      z(target.z, target.z)
+    }
+  }
+  align(space, 'boundary')
+  for (const target of blocked) align(target, 'fixed')
+  for (const other of items) {
+    if (item.id !== other.id && isRug(item) === isRug(other)) align(footprint(other), 'item')
+  }
+  xs.sort((a, b) => Math.abs(a.center - pointer.x) - Math.abs(b.center - pointer.x))
+  zs.sort((a, b) => Math.abs(a.center - pointer.z) - Math.abs(b.center - pointer.z))
+  const candidates = [
+    ...xs.flatMap(x => zs.map(z => ({ x, z }))),
+    ...xs.map(x => ({ x, z: undefined })), ...zs.map(z => ({ x: undefined, z })),
+  ]
+  for (const { x, z } of candidates) {
+    const next = { ...item, x: x?.center ?? item.x, z: z?.center ?? item.z }
+    if (!checkPlacement(next, items, blocked)) return { item: next, x, z }
+  }
+  return { item }
 }

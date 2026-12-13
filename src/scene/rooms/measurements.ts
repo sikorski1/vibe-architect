@@ -16,7 +16,7 @@ const dimensions: Record<Scope, Dimension[]> = {
   bedroom: [[8.6, 1.07, 3.1], [12.04, 5.65, 4.3, true]],
 }
 
-const doorSwings = [
+export const doorSwings = [
   'M465 0v95a95 95 0 0 1-95-95M683 256V172a84 84 0 0 1 84 84M860 149h84a84 84 0 0 1-84 84',
   'M0 66h84a84 84 0 0 1-84 84M0 264h84a84 84 0 0 0-84-84M0 378h83a83 83 0 0 1-83 83',
   'M1170 201h-83a83 83 0 0 0 83 83M1170 399h-83a83 83 0 0 1 83-83',

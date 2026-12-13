@@ -1,20 +1,29 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { Viewport } from './components/planner/Viewport.tsx'
+import { Layouts } from './components/planner/Layouts.tsx'
+import { Shopping } from './components/planner/Shopping.tsx'
+import { CustomItem, Position } from './components/planner/ItemForms.tsx'
 import { MiniMap } from './components/floor-plan/Plan.tsx'
 import { Toolbar, type Menu } from './components/hud/Toolbar.tsx'
 import { Looks, StudioTools } from './components/hud/StudioTools.tsx'
 import { Inspector } from './components/hud/Inspector.tsx'
 import { Help } from './components/hud/Help.tsx'
 import { Panel, type Tab } from './components/redesign/Panel.tsx'
-import { roomAt, type Scope } from './data/apartment.ts'
-import { products, type Item, type Model } from './data/catalog.ts'
-import { applyFinish, historyReducer, initialDesign, itemsIn, parseDesign, storageKey, type Action, type History } from './data/design.ts'
+import { fixtures, roomAt, type Scope, type FixtureId } from './data/apartment.ts'
+import { itemProduct, type Item } from './data/catalog.ts'
+import { applyFinish, emptyDesign, historyReducer, initialDesign, itemsIn, parseDesign, storageKey, type Action, type Design, type History } from './data/design.ts'
 import { findSpace, placementIssue } from './data/placement.ts'
 import type { Apartment, SceneState } from './scene/Apartment.ts'
 import type { Mode } from './scene/camera/View.ts'
+import type { LightMode } from './scene/lighting/studio.ts'
 import type { WallMode } from './scene/rooms/walls.ts'
 import './App.css'
 import './components/redesign/Panel.css'
+import './components/planner/Planning.css'
+
+type Modal = 'layouts' | 'shopping' | 'custom' | 'edit-custom' | 'position' | 'help'
+
+const orientationKey = storageKey + '.balcony'
 
 function loadHistory(): History {
   try {
@@ -32,19 +41,27 @@ function App() {
   const [mode, setMode] = useState<Mode>('3d')
   const [room, setRoom] = useState<Scope>('all')
   const [walls, setWalls] = useState<WallMode>('cutaway')
-  const [warm, setWarm] = useState(false)
+  const [light, setLight] = useState<LightMode>('studio')
+  const [orientation, setOrientation] = useState(() => {
+    try {
+      const value = Number(localStorage.getItem(orientationKey))
+      if ([90, 180, 270].includes(value)) return value
+    } catch { /* Still allow adjusting the preview in private browsing. */ }
+    return 0
+  })
+  const [snap, setSnap] = useState(true)
   const [dimensions, setDimensions] = useState(true)
   const [selected, setSelected] = useState<string | null>(null)
   const [menu, setMenu] = useState<Menu>(null)
   const [tab, setTab] = useState<Tab | null>(null)
-  const [help, setHelp] = useState(false)
+  const [modal, setModal] = useState<Modal | null>(null)
   const [message, setMessage] = useState('')
   const [saved, setSaved] = useState(true)
   const file = useRef<HTMLInputElement>(null)
   const editor = useRef<Apartment>(null)
   const timer = useRef<number>(0)
   const item = design.items.find(i => i.id === selected)
-  const state: SceneState = { design, mode, room, walls, warm, selected, dimensions }
+  const state: SceneState = { design, mode, room, walls, light, orientation, snap, selected, dimensions }
 
   function commit(action: Action) {
     const next = historyReducer(history, action)
@@ -62,7 +79,13 @@ function App() {
     timer.current = window.setTimeout(() => setMessage(''), 2400)
   }
 
+  function show(dialog: Modal | null) {
+    setMenu(null)
+    setModal(dialog)
+  }
+
   function select(id: string | null) {
+    if (tab === 'replace' && selected !== id) setTab('furniture')
     setSelected(id)
     setMenu(null)
   }
@@ -75,22 +98,50 @@ function App() {
 
   function move(candidate: Item) {
     const current = design.items.find(i => i.id === candidate.id)
-    if (!current || (current.x === candidate.x && current.z === candidate.z &&
-      current.angle === candidate.angle && current.color === candidate.color)) return
-    const reason = placementIssue(candidate, design.items)
+    if (!current || (current.x === candidate.x && current.z === candidate.z && current.angle === candidate.angle &&
+      current.color === candidate.color && current.model === candidate.model && current.price === candidate.price &&
+      current.custom === candidate.custom)) return
+    const reason = placementIssue(candidate, design.items, design.fixtures)
     if (reason) return notice(candidate.angle !== current.angle ? reason + '. Move the item before rotating.' : reason)
     if (room !== 'all' && roomAt(candidate.x, candidate.z) !== room) setRoom('all')
     commit({ ...design, items: design.items.map(i => i.id === candidate.id ? candidate : i) })
   }
 
-  function add(model: Model, source?: Item) {
-    const position = findSpace(design.items, model, room, source)
-    if (!position) return notice('No space for ' + products[model].name + '. Move or remove furniture first.')
-    const id = crypto.randomUUID?.() ?? crypto.getRandomValues(new Uint32Array(4)).join('-')
-    commit({ ...design, items: [...design.items, { ...position, id }] })
-    select(id)
-    editor.current?.reset()
+  function place(model: Item['model'], source?: Item): string | undefined {
+    const name = itemProduct({ model, custom: source?.custom }).name
+    const swap = item && ((tab === 'replace' && !source?.id) || modal === 'edit-custom')
+    if (swap) {
+      const { id, x, z, angle } = item
+      const next = { ...source, id, model, x, z, angle }
+      const reason = placementIssue(next, design.items, design.fixtures)
+      if (reason) return name + ' won’t fit here. ' + reason + '.'
+      move(next)
+      if (tab === 'replace') setTab(null)
+    } else {
+      if (design.items.length >= 250) return 'This layout already has 250 items.'
+      const position = findSpace(design.items, model, room, source, design.fixtures)
+      if (!position) return 'No space for ' + name + '. Move or remove furniture first.'
+      const id = crypto.randomUUID?.() ?? crypto.getRandomValues(new Uint32Array(4)).join('-')
+      commit({ ...design, items: [...design.items, { ...position, id }] })
+      select(id)
+      editor.current?.reset()
+    }
     if (window.matchMedia('(max-width: 860px)').matches) setTab(null)
+  }
+
+  function add(model: Item['model'], source?: Item) {
+    const error = place(model, source)
+    if (error) notice(error)
+  }
+
+  function toggleFixture(id: FixtureId) {
+    const active = design.fixtures.includes(id)
+    const next = active ? design.fixtures.filter(value => value !== id) : [...design.fixtures, id]
+    if (!active) {
+      const blocked = design.items.find(i => placementIssue(i, design.items, next))
+      if (blocked) return notice('Move ' + itemProduct(blocked).name + ' before restoring ' + fixtures[id].name + '.')
+    }
+    commit({ ...design, fixtures: next })
   }
 
   function remove(id: string) {
@@ -100,9 +151,21 @@ function App() {
 
   function clear() {
     const removeItems = itemsIn(design.items, room)
-    commit({ ...design, items: design.items.filter(i => !removeItems.includes(i)) })
+    commit({ ...design, items: design.items.filter(i => !removeItems.includes(i)),
+      fixtures: design.fixtures.filter(id => room !== 'all' && fixtures[id].room !== room) })
     select(null)
-    notice('Furniture cleared. Undo to restore.')
+    notice('Furniture and fixtures cleared. Undo to restore.')
+  }
+
+  function openLayout(next: Design) {
+    commit(next)
+    show(null)
+    setTab(null)
+    focus('all')
+    setWalls('cutaway')
+    if (next === initialDesign || next === emptyDesign) setLight('studio')
+    const label = next === emptyDesign ? 'Empty apartment' : next === initialDesign ? 'Furnished apartment' : 'Layout opened'
+    notice(next === design ? label : label + '. Undo to restore.')
   }
 
   function travel(action: 'undo' | 'redo') {
@@ -128,14 +191,12 @@ function App() {
   async function load(data: File) {
     try {
       const loaded = parseDesign(await data.text())
-      commit(loaded)
-      focus('all')
-      notice('Design opened')
+      openLayout(loaded)
     } catch { notice('Could not open this design. Choose a valid apartment file.') }
   }
 
   const keydown = useEffectEvent((event: KeyboardEvent) => {
-    if (help || event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement) return
+    if (modal || event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement) return
     const key = event.key.toLowerCase()
     const command = event.metaKey || event.ctrlKey
     if (command && (key === 'z' || key === 'y')) {
@@ -144,10 +205,11 @@ function App() {
     } else if (command) return
     else if (key === 'escape') {
       if (menu) setMenu(null)
+      else if (tab === 'replace') setTab(null)
       else if (item) select(null)
       else if (tab) setTab(null)
       else focus('all')
-    } else if (key === '?') setHelp(true)
+    } else if (key === '?') show('help')
     else if (item) {
       const step = event.shiftKey ? .1 : .01
       if (key === 'backspace' || key === 'delete') remove(item.id)
@@ -189,12 +251,20 @@ function App() {
         redo={future.length ? () => travel('redo') : undefined}
         snapshot={() => { setMenu(null); editor.current?.photo() }}
         download={download} load={() => { setMenu(null); file.current?.click() }}
-        reset={() => { commit(initialDesign); focus('all'); setWalls('cutaway'); setWarm(false); notice('Original design restored') }}/>
-      {mode === '3d' && <MiniMap items={design.items} room={room} onClick={() => setMode('plan')}/>}
-      <StudioTools state={state} light={() => setWarm(!warm)} walls={cycleWalls} measure={() => setDimensions(!dimensions)}
-        zoom={rate => editor.current?.zoom(rate)} fit={() => editor.current?.reset()} help={() => setHelp(true)}/>
+        layouts={() => show('layouts')} shopping={() => show('shopping')}
+        empty={() => openLayout(emptyDesign)} reset={() => openLayout(initialDesign)}/>
+      {mode === '3d' && <MiniMap design={design} room={room} onClick={() => setMode('plan')}/>}
+      <StudioTools state={state} menu={menu} setMenu={setMenu} setLight={setLight}
+        setOrientation={direction => {
+          setOrientation(direction)
+          try { localStorage.setItem(orientationKey, String(direction)) } catch { setSaved(false) }
+        }}
+        toggleSnap={() => { setSnap(!snap); notice(snap ? 'Snapping off · 1 cm movement' : 'Snap to walls and furniture') }}
+        walls={cycleWalls} measure={() => setDimensions(!dimensions)}
+        zoom={rate => editor.current?.zoom(rate)} fit={() => editor.current?.reset()} help={() => show('help')}/>
       <div className="bottom-dock">
         {item ? <Inspector item={item} colorOpen={menu === 'color'} toggleColor={() => setMenu(menu === 'color' ? null : 'color')}
+          position={() => show('position')} replace={() => setTab('replace')}
           edit={move} remove={() => remove(item.id)} duplicate={() => add(item.model, item)} close={() => select(null)}/>
         : <Looks finishes={design.finishes} room={room} choose={look => commit(applyFinish(design, room, look))}
           colors={() => setTab('colors')} floors={() => setTab('floors')}/>}
@@ -202,7 +272,13 @@ function App() {
       {message && <div role="status" className="toast">{message}</div>}
     </main>
     {tab && <Panel tab={tab} show={setTab} room={room} focus={focus} design={design}
-      selected={selected} select={select} add={add} remove={remove}
+      selected={item} select={id => { select(id); if (matchMedia('(max-width: 860px)').matches) setTab(null) }}
+      add={add} custom={() => show('custom')} shopping={() => show('shopping')} remove={remove} toggleFixture={toggleFixture}
+      commit={commit} faceWall={yaw => {
+        setMode('3d')
+        setWalls('cutaway')
+        requestAnimationFrame(() => editor.current?.faceWall(yaw))
+      }}
       finish={patch => commit(applyFinish(design, room, patch))} clear={clear}/>}
     <input ref={file} type="file" hidden accept="application/json,.json"
       onChange={event => {
@@ -210,7 +286,14 @@ function App() {
         if (data) void load(data)
         event.target.value = ''
       }}/>
-    {help && <Help close={() => setHelp(false)}/>}
+    {modal === 'help' && <Help close={() => show(null)}/>}
+    {modal === 'layouts' && <Layouts design={design} close={() => show(null)} open={openLayout}/>}
+    {modal === 'shopping' && <Shopping design={design} commit={commit} close={() => show(null)}/>}
+    {modal === 'position' && item && <Position item={item} design={design} close={() => show(null)}
+      editCustom={() => show('edit-custom')} apply={next => { move(next); show(null) }}/>}
+    {(modal === 'custom' || modal === 'edit-custom') && <CustomItem
+      item={modal === 'edit-custom' ? item : undefined} replacing={tab === 'replace' ? item : undefined}
+      close={() => show(null)} apply={next => place('custom', next)}/>}
   </div>
 }
 

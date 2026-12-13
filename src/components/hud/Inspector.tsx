@@ -1,5 +1,6 @@
-import { ArrowUpRight, Check, Copy, Palette, RotateCcw, RotateCw, Trash2, X } from 'lucide-react'
-import { productPhoto, products, type Item } from '../../data/catalog.ts'
+import { ArrowLeftRight, ArrowUpRight, Box, Check, Copy, Palette, RotateCcw, RotateCw, SlidersHorizontal, Trash2, X } from 'lucide-react'
+import { pln } from '../../data/budget.ts'
+import { itemPrice, itemProduct, productPhoto, type Item } from '../../data/catalog.ts'
 import { IconButton } from './IconButton.tsx'
 
 interface Props {
@@ -9,26 +10,37 @@ interface Props {
   edit: (item: Item) => void
   remove: () => void
   duplicate: () => void
+  position: () => void
+  replace: () => void
   close: () => void
 }
 
 const choices = ['#fcf9f1', '#ddc9ae', '#c39861', '#94623e', '#414341', '#7c9176', '#28584e', '#97b5c5', '#4c687f', '#b76443']
 
-export function Inspector({ item, edit, remove, duplicate, close, colorOpen, toggleColor }: Props) {
-  const product = products[item.model]
+export function Thumbnail({ item }: {item: Item}) {
+  return item.model === 'custom' ? <span className="custom-photo"><Box size={25}/></span> :
+    <img alt="" src={productPhoto(item.model)}/>
+}
+
+export function Inspector({ item, edit, remove, duplicate, close, colorOpen, toggleColor, position, replace }: Props) {
+  const product = itemProduct(item)
+  const price = itemPrice(item)
   const rotate = (by: number) => edit({ ...item, angle: (item.angle + by + 360) % 360 })
   return <section className="inspector surface" aria-label="Selected furniture">
     <div className="product-info">
-      <img alt="" src={productPhoto(item.model)}/>
+      <Thumbnail item={item}/>
       <div>
-        <a href={product.url} target="_blank" rel="noreferrer" title="View at IKEA Poland">{product.name}<ArrowUpRight size={14}/></a>
-        <p>{product.type}</p>
+        {product.url ? <a href={product.url} target="_blank" rel="noreferrer" title={'View at ' + (product.brand || 'store')}>
+          <strong>{product.name}</strong><ArrowUpRight size={14}/></a> : <strong>{product.name}</strong>}
+        <button className="item-price" onClick={position}>{price === undefined ? 'Set price' : pln.format(price)}</button>
         <small>{product.width} × {product.depth} × {product.height} cm</small>
       </div>
     </div>
     <div className="inspect-actions">
+      <IconButton label="Position & price" icon={SlidersHorizontal} onClick={position}/>
+      <IconButton label="Replace furniture" icon={ArrowLeftRight} onClick={replace}/>
       <IconButton label="Rotate left" icon={RotateCcw} onClick={() => rotate(90)}/>
-      <span className="angle">{(360 - item.angle) % 360}°</span>
+      <button className="angle" onClick={position} title="Set angle">{(360 - item.angle) % 360}°</button>
       <IconButton label="Rotate right" icon={RotateCw} onClick={() => rotate(-90)}/>
       <div className="anchor" data-menu="color">
         <IconButton label="Furniture color" icon={Palette} aria-expanded={colorOpen} onClick={toggleColor}/>

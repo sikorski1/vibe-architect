@@ -20,6 +20,28 @@ export function sofa(b: Builder, finish: Finish, color: string) {
   cushion(b, [-.488, .56, .123], [.393, .269, .142], b.materials.fabric('#b16b47'), .43).rotation.set(-.54, .31, -.12)
 }
 
+export function komma(b: Builder, color: string) {
+  const fabric = b.materials.fabric(color)
+  for (const x of [-.92, .92]) for (const z of [-.48, .48]) b.cylinder(x, .015, z, .018, .018, .03, '#2a2a2a')
+  for (const x of [-.502, .502]) {
+    b.box(x, .235, -.003, .996, .41, 1.114, fabric, .04)
+    b.box(x, .638, -.393, .996, .444, .317, fabric, .045)
+    b.box(x, .591, -.154, .741, .308, .188, fabric, .063)
+    // Closely spaced corduroy ribs across the two seats, backs and lumbar pillows.
+    for (let k = -16; k <= 16; k++) {
+      const px = x + k * .0288
+      b.tube([[px, .063, .528], [px, .084, .543], [px, .13, .5446], [px, .337, .5446], [px, .376, .543], [px, .41, .533],
+        [px, .429, .501], [px, .429, .43], [px, .429, -.245]], .015, fabric)
+      b.tube([[px, .438, -.252], [px, .488, -.245], [px, .779, -.245],
+        [px, .823, -.255], [px, .8435, -.288], [px, .8435, -.339], [px, .8435, -.495]], .015, fabric)
+      if (Math.abs(k) <= 11) {
+        b.tube([[px, .458, -.117], [px, .498, -.071], [px, .68, -.071],
+          [px, .725, -.097], [px, .732, -.213]], .015, fabric)
+      }
+    }
+  }
+}
+
 export function poang(b: Builder, finish: Finish, color: string) {
   const wood = b.materials.wood(finish.wood)
   const fabric = b.materials.fabric(color)

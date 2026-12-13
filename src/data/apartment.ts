@@ -82,12 +82,29 @@ export const radiators: Rect[] = [
   [0, 2.93, .12, 3.5], [0, 4.96, .12, 5.46], [11.58, 4.41, 11.7, 5.01],
 ]
 
-export const fittings: Rect[] = [
-  [3.2, 5.03, 5.03, 5.65], [5.37, 2.66, 5.99, 5.05],
-  [6.46, 4.92, 8.49, 5.65], [6.09, 4.13, 6.8, 4.55], [7.97, 3.84, 8.5, 4.84],
-  [5.43, 1.35, 6.51, 1.575],
-  ...radiators,
-]
+export const fixtures = {
+  hob: { name: 'Cooktop, oven & cabinets', room: 'living', rect: [3.2, 5.03, 5.03, 5.65] },
+  sink: { name: 'Sink & cabinets', room: 'living', rect: [5.37, 3.28, 5.99, 5.05] },
+  fridge: { name: 'Fridge', room: 'living', rect: [5.37, 2.66, 5.99, 3.28] },
+  tub: { name: 'Bath & shower', room: 'bath', rect: [6.46, 4.92, 8.49, 5.65] },
+  toilet: { name: 'Toilet', room: 'bath', rect: [6.09, 4.13, 6.8, 4.55] },
+  vanity: { name: 'Vanity & mirror', room: 'bath', rect: [7.97, 3.84, 8.5, 4.84] },
+  console: { name: 'Entry shelf & mirror', room: 'hall', rect: [5.43, 1.35, 6.51, 1.575] },
+  hallDecor: { name: 'Entry mat & hooks', room: 'hall' },
+  bathMat: { name: 'Bath mat', room: 'bath' },
+  gallery: { name: 'Living room prints', room: 'living' },
+  artwork: { name: 'Bedroom print', room: 'bedroom' },
+  curtains: { name: 'Living room curtains', room: 'living' },
+  drapes: { name: 'Bedroom curtains', room: 'bedroom' },
+} satisfies Record<string, { name: string, room: RoomId, rect?: Rect }>
+
+export type FixtureId = keyof typeof fixtures
+export const fixtureIds = Object.keys(fixtures) as FixtureId[]
+
+export function fixtureRect(id: FixtureId): Rect | undefined {
+  const part = fixtures[id]
+  if ('rect' in part) return part.rect
+}
 
 export const doorClearances: Rect[] = [
   [3.6, 0, 4.65, .95], [6.83, 1.72, 7.75, 2.56], [8.6, 1.49, 9.44, 2.41],

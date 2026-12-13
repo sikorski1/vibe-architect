@@ -100,11 +100,6 @@
   position: relative;
 }
 .floor-sample .tick { top: 6px; right: 6px; }
-.wood_floor { background-image: url(../../resources/materials/wood_floor.webp); }
-.wooden_floor_02 { background-image: url(../../resources/materials/wooden_floor_02.webp); }
-.herringbone { background-image: url(../../resources/materials/herringbone-preview.webp); }
-.stone { background-image: url(../../resources/materials/stone.webp); }
-.terrazzo { background-image: url(../../resources/materials/terrazzo.webp); }
 .floor-grid [aria-pressed=true] .floor-sample, .swatches [aria-pressed=true], .item-colors [aria-pressed=true] {
   outline: 2px solid var(--green);
   outline-offset: 2px;

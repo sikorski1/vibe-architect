@@ -3,12 +3,12 @@ import {
   Scene, Vector2, Vector3, WebGLRenderer,
 } from 'three'
 import { roomAt, type Scope } from '../data/apartment.ts'
-import { products, type Item } from '../data/catalog.ts'
+import { itemProduct, type Item } from '../data/catalog.ts'
 import type { Design } from '../data/design.ts'
-import { clearanceGuides, type Clearance } from '../data/placement.ts'
+import { clearanceGuides, type Clearance, type Snap } from '../data/placement.ts'
 import { View, type Mode } from './camera/View.ts'
 import { disposeGeometry } from './geometry.ts'
-import { studio } from './lighting/studio.ts'
+import { studio, sunMask, type LightMode } from './lighting/studio.ts'
 import type { Materials } from './materials.ts'
 import { furniture } from './models/furniture.ts'
 import { drawMeasurements } from './rooms/measurements.ts'
@@ -20,7 +20,9 @@ export interface SceneState {
   mode: Mode
   room: Scope
   walls: WallMode
-  warm: boolean
+  light: LightMode
+  orientation: number
+  snap: boolean
   selected: string | null
   dimensions: boolean
 }
@@ -46,6 +48,8 @@ export class Apartment {
   floors?: Group
   objects = new Map<string, { group: Group, key: string }>()
   outline = new Group()
+  alignment = new Group()
+  guide = new MeshBasicMaterial({ depthTest: false, depthWrite: false, transparent: true, color: '#138168' })
   gaps?: Clearance[]
   line = new MeshBasicMaterial({ depthTest: false, depthWrite: false, transparent: true })
   ray = new Raycaster()
@@ -64,12 +68,18 @@ export class Apartment {
     this.renderer.shadowMap.autoUpdate = false
     this.renderer.shadowMap.type = PCFShadowMap
     this.light = studio(this.scene, this.view.camera, this.renderer)
-    this.scene.add(this.outline, foundation(materials), this.shadow)
+    this.scene.add(this.outline, this.alignment, foundation(materials), sunMask(materials), this.shadow)
     for (let i = 0; i < 4; i++) {
       const mesh = new Mesh(new BoxGeometry(1, .013, 1), this.line)
       mesh.renderOrder = 20
       this.outline.add(mesh)
     }
+    for (let i = 0; i < 2; i++) {
+      const mesh = new Mesh(new BoxGeometry(1, .01, 1), this.guide)
+      mesh.renderOrder = 19
+      this.alignment.add(mesh)
+    }
+    this.alignment.visible = false
   }
 
   resize() {
@@ -93,7 +103,7 @@ export class Apartment {
     this.events = events
     this.state = next
     if (prev && prev.room === next.room && prev.mode === next.mode && prev.design === next.design &&
-        prev.warm === next.warm && prev.walls === next.walls && prev.selected === next.selected &&
+        prev.light === next.light && prev.orientation === next.orientation && prev.walls === next.walls && prev.selected === next.selected &&
         prev.dimensions === next.dimensions) return
     if (next.room !== prev?.room || next.mode !== prev?.mode) {
       this.view.room = next.room
@@ -101,16 +111,19 @@ export class Apartment {
       this.view.reset()
     }
     this.view.dimensions = next.dimensions
-    if (next.warm !== prev?.warm) {
-      this.light.setLight(next.warm)
+    if (next.light !== prev?.light || next.orientation !== prev.orientation || next.design.items !== prev.design.items) {
+      this.light.setLight(next.light, next.orientation, next.design.items)
       this.renderer.shadowMap.needsUpdate = true
     }
-    if (next.design.finishes !== prev?.design.finishes) {
+    if (next.design.finishes !== prev?.design.finishes || next.design.fixtures !== prev.design.fixtures) {
       if (this.building) disposeGeometry(this.building.group)
+      this.building = architecture(this.materials, next.design)
+      this.scene.add(this.building.group)
+    }
+    if (next.design.finishes !== prev?.design.finishes) {
       if (this.floors) disposeGeometry(this.floors)
-      this.building = architecture(this.materials, next.design.finishes)
       this.floors = flooring(this.materials, next.design.finishes)
-      this.scene.add(this.building.group, this.floors)
+      this.scene.add(this.floors)
     }
     if (next.design !== prev?.design) {
       this.renderer.shadowMap.needsUpdate = true
@@ -122,7 +135,7 @@ export class Apartment {
       }
       for (const item of next.design.items) {
         const finish = next.design.finishes[roomAt(item.x, item.z) ?? 'living']
-        const key = [item.model, item.color, finish.fabric, finish.accent, finish.wood].join('-')
+        const key = [item.model, JSON.stringify(item.custom), item.color, finish.fabric, finish.accent, finish.wood].join('-')
         const old = this.objects.get(item.id)
         if (!old || old.key !== key) {
           if (old) disposeGeometry(old.group)
@@ -146,14 +159,29 @@ export class Apartment {
     this.renderer.shadowMap.needsUpdate = true
   }
 
+  showAlignment(snap?: Snap) {
+    this.alignment.visible = !!(snap?.x || snap?.z)
+    if (!snap || !this.alignment.visible) return
+    const stroke = 1.5 / this.view.scale
+    this.alignment.children.forEach((mesh, i) => {
+      const match = i === 0 ? snap.x : snap.z
+      mesh.visible = !!match
+      if (!match) return
+      const length = match.end - match.start + .62
+      const center = (match.start + match.end) / 2
+      mesh.position.set(i ? center : match.edge, .04, i ? match.edge : center)
+      mesh.scale.set(i ? length : stroke, 1, i ? stroke : length)
+    })
+  }
+
   highlight(item?: Item, invalid = false) {
     this.outline.visible = Boolean(item)
     if (!item) return
     if (this.state.mode === 'plan' && this.state.dimensions) {
-      this.gaps = invalid ? [] : clearanceGuides(item, this.state.design.items)
+      this.gaps = invalid ? [] : clearanceGuides(item, this.state.design.items, this.state.design.fixtures)
     }
     this.line.color.set(invalid ? '#c54831' : '#007a59')
-    const { width, depth } = products[item.model]
+    const { width, depth } = itemProduct(item)
     const w = width / 100 + .082, d = depth / 100 + .082
     this.outline.position.set(item.x, .031, item.z)
     this.outline.rotation.y = item.angle * Math.PI / 180
@@ -230,6 +258,14 @@ export class Apartment {
     this.request()
   }
 
+  faceWall(yaw: number) {
+    this.view.reset()
+    this.view.yaw = yaw
+    this.view.elevation = .61
+    this.view.adjusted = true
+    this.request()
+  }
+
   photo() {
     const selected = this.outline.visible
     this.outline.visible = false
@@ -262,6 +298,7 @@ export class Apartment {
     disposeGeometry(this.scene)
     this.materials.dispose()
     this.line.dispose()
+    this.guide.dispose()
     this.shadow.material.map?.dispose()
     this.shadow.material.dispose()
     this.light.dispose()

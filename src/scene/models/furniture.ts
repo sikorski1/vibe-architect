@@ -1,14 +1,14 @@
-import { products, type Item } from '../../data/catalog.ts'
+import { itemProduct, type CustomProduct, type Item } from '../../data/catalog.ts'
 import type { Finish } from '../../data/finishes.ts'
 import { Builder } from '../geometry.ts'
 import type { Materials } from '../materials.ts'
 import { bed } from './bed.ts'
 import { books, ceramics, monstera, palm, plant, vase } from './details.ts'
-import { diningChair, poang, sofa, tarno, wingChair } from './seating.ts'
+import { diningChair, komma, poang, sofa, tarno, wingChair } from './seating.ts'
 import { table } from './tables.ts'
 
 function shelves(b: Builder, item: Item, color: string) {
-  const product = products[item.model]
+  const product = itemProduct(item)
   const w = product.width / 100, h = product.height / 100, d = product.depth / 100
   const kallax = item.model === 'kallax'
   const material = b.materials.wood(color)
@@ -29,6 +29,23 @@ function shelves(b: Builder, item: Item, color: string) {
       else books(b, -.316, y + t, .027, 6)
       if (i % 2) vase(b, .213, y + t, 0, .216)
       else books(b, .177, y + t, .009, 4, true)
+    }
+  }
+}
+
+function bestaDoors(b: Builder, color: string) {
+  const carcass = '#2c2b2a'
+  const door = b.materials.wood(color)
+  const groove = '#4e382c'
+  b.box(0, .19, -.012, 1.8, .38, .396, carcass)
+  const w = .591, h = .363
+  for (const x of [-.594, 0, .594]) {
+    b.box(x, .188, .194, w, h, .016, groove)
+    const n = 23
+    const slat = (w - .005) / n
+    for (let i = 0; i < n; i++) {
+      const gx = x - (w - .005) / 2 + slat * (i + .5)
+      b.box(gx, .188, .206, slat - .003, h - .004, .008, door, .0015)
     }
   }
 }
@@ -77,11 +94,58 @@ function storage(b: Builder, item: Item, color: string) {
   }
 }
 
+// Build each shape in a unit cube so changing dimensions never changes its anchor.
+function customShape(b: Builder, product: CustomProduct, finish: Finish, color?: string) {
+  const wood = b.materials.wood(color ?? finish.wood)
+  const fabric = b.materials.fabric(color ?? finish.fabric)
+  switch (product.type) {
+    case 'Table':
+      b.box(0, .965, 0, 1, .07, 1, wood, .012)
+      for (const x of [-.431, .431]) for (const z of [-.42, .42]) {
+        b.box(x, .465, z, .054, .93, .069, wood, .009)
+      }
+      break
+    case 'Cabinet':
+      b.box(0, .5, -.026, 1, 1, .948, wood, .006)
+      for (const x of [-.25, .25]) {
+        b.box(x, .514, .472, .49, .96, .048, wood, .006)
+        b.box(x * .2, .53, .498, .068, .013, .004, '#4e4b45')
+      }
+      break
+    case 'Sofa':
+      b.box(0, .195, 0, 1, .39, 1, fabric, .04)
+      b.box(0, .68, -.383, .985, .64, .234, fabric, .067)
+      for (const s of [-1, 1]) {
+        b.box(s * .449, .474, .07, .102, .422, .86, fabric, .034)
+        b.box(s * .198, .446, .129, .39, .186, .742, fabric, .045)
+        b.box(s * .198, .739, -.196, .387, .45, .186, fabric, .068)
+      }
+      break
+    case 'Bed':
+      b.box(0, .19, 0, 1, .38, 1, wood, .015)
+      b.box(0, .68, -.47, 1, .64, .06, wood, .02)
+      b.box(0, .47, .03, .965, .18, .934, '#fbf7f0', .04)
+      b.box(0, .552, .152, .994, .14, .695, fabric, .037)
+      for (const x of [-.235, .235]) b.box(x, .614, -.323, .432, .148, .186, '#f4ede3', .066)
+      break
+    case 'Rug':
+      b.box(0, .5, 0, 1, 1, 1, b.materials.surface(color ?? finish.accent, 'hessian_380'), .015)
+      break
+    case 'Block':
+      b.box(0, .5, 0, 1, 1, 1, color ?? finish.wood, .008)
+  }
+  const group = b.build()
+  group.scale.set(product.width / 100, product.height / 100, product.depth / 100)
+  return group
+}
+
 export function furniture(materials: Materials, item: Item, finish: Finish) {
   const b = new Builder(materials)
   const { model, color } = item
   switch (model) {
+    case 'custom': return customShape(b, item.custom!, finish, color)
     case 'kivik': sofa(b, finish, color ?? finish.fabric); break
+    case 'komma': komma(b, color ?? '#f3efe6'); break
     case 'poang': poang(b, finish, color ?? finish.accent); break
     case 'strandmon': wingChair(b, finish, color); break
     case 'lisabo': diningChair(b, color ?? finish.wood); break
@@ -93,6 +157,7 @@ export function furniture(materials: Materials, item: Item, finish: Finish) {
     case 'kallax': case 'billy': shelves(b, item, color ?? finish.wood); break
     case 'kleppstad': case 'enhet': case 'raskog': storage(b, item, color ?? '#eee8dd'); break
     case 'besta': storage(b, item, color ?? finish.wood); break
+    case 'bestaDoors': bestaDoors(b, color ?? '#795842'); break
     case 'slattum': bed(b, model, finish, color ?? '#5a5857'); break
     case 'tarnkullen': bed(b, model, finish, color ?? finish.fabric); break
     case 'tarva': bed(b, model, finish, color ?? finish.wood); break
