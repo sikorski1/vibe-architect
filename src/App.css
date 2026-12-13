@@ -145,6 +145,10 @@
 .room-menu small, .options p { font-size: 12px; font-weight: 440; color: var(--muted); }
 .chosen { background-color: var(--wash); color: var(--green); }
 .options { width: 213px; right: 0; }
+.lang-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px 4px 6px; }
+.options .lang-switch button { justify-content: center; text-align: center; border-radius: 9px; padding: 8px; }
+.options .lang-switch button[aria-pressed=true],
+.options .lang-switch button[aria-pressed=true]:hover { background: var(--green); color: #fff; }
 .options p { margin: 4px 8px; padding: 5px 3px 12px; display: flex; align-items: center; gap: 9px; border-bottom: 1px solid var(--line); }
 .saved, .unsaved { border-radius: 50%; width: 7px; height: 7px; background: #4a9369; }
 .unsaved { background: #cc7933; }

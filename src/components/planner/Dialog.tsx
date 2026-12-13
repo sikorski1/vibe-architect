@@ -1,5 +1,6 @@
 import { X } from 'lucide-react'
 import { useEffect, useRef, type ReactNode } from 'react'
+import { t } from '../../i18n.ts'
 import { IconButton } from '../hud/IconButton.tsx'
 
 export function Dialog({ title, className = '', children, close }: {
@@ -18,7 +19,7 @@ export function Dialog({ title, className = '', children, close }: {
     onClick={event => { if (event.target === event.currentTarget) close() }}>
     <div className="dialog-inner">
       <div className="panel-title dialog-header"><h2>{title}</h2>
-        <IconButton icon={X} label={'Close ' + title.toLowerCase()} onClick={close}/>
+        <IconButton icon={X} label={t('Close')} onClick={close}/>
       </div>
       {children}
     </div>

@@ -1,4 +1,5 @@
 import { roomArea, roomIds, rooms, type Scope } from '../../data/apartment.ts'
+import { t } from '../../i18n.ts'
 import type { Clearance } from '../../data/placement.ts'
 import type { View } from '../camera/View.ts'
 
@@ -121,7 +122,7 @@ export function drawMeasurements(canvas: HTMLCanvasElement, view: View, gaps?: C
   for (const id of roomIds) {
     if (room !== 'all' && id !== room) continue
     const { x, y } = view.screenPoint(...rooms[id].label)
-    const name = small && id === 'living' ? 'Living + kitchen' : rooms[id].name
+    const name = t(small && id === 'living' ? 'Living + kitchen' : rooms[id].name)
     const area = roomArea(id).toFixed(1) + ' m²'
     ctx.font = '630 ' + labelSize + 'px ' + font
     const w = Math.ceil(ctx.measureText(name).width) + labelSize * 1.5

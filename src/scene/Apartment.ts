@@ -11,6 +11,7 @@ import { disposeGeometry } from './geometry.ts'
 import { studio, sunMask, type LightMode } from './lighting/studio.ts'
 import type { Materials } from './materials.ts'
 import { furniture } from './models/furniture.ts'
+import { t } from '../i18n.ts'
 import { drawMeasurements } from './rooms/measurements.ts'
 import { flooring, foundation, groundingShadow } from './rooms/structure.ts'
 import { architecture, type WallMode } from './rooms/walls.ts'
@@ -25,6 +26,7 @@ export interface SceneState {
   snap: boolean
   selected: string | null
   dimensions: boolean
+  lang: string
 }
 
 export interface SceneEvents {
@@ -104,7 +106,7 @@ export class Apartment {
     this.state = next
     if (prev && prev.room === next.room && prev.mode === next.mode && prev.design === next.design &&
         prev.light === next.light && prev.orientation === next.orientation && prev.walls === next.walls && prev.selected === next.selected &&
-        prev.dimensions === next.dimensions) return
+        prev.dimensions === next.dimensions && prev.lang === next.lang) return
     if (next.room !== prev?.room || next.mode !== prev?.mode) {
       this.view.room = next.room
       this.view.mode = next.mode
@@ -283,7 +285,7 @@ export class Apartment {
     image.toBlob(blob => {
       if (!blob) return
       const link = document.createElement('a')
-      link.download = plan ? 'Floor plan.png' : 'Apartment.png'
+      link.download = (plan ? t('Floor plan') : t('Apartment')) + '.png'
       link.href = URL.createObjectURL(blob)
       link.click()
       window.setTimeout(() => URL.revokeObjectURL(link.href), 5000)

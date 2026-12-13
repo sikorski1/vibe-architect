@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { ArrowUpRight, Download, RotateCcw } from 'lucide-react'
 import { lineTotal, pln, priceDate, setPrice, shoppingCSV, shoppingList, type Line } from '../../data/budget.ts'
 import type { Design } from '../../data/design.ts'
+import { phrase, t } from '../../i18n.ts'
+import { useLang } from '../../useLang.ts'
 import { Dialog } from './Dialog.tsx'
 import { IconButton } from '../hud/IconButton.tsx'
 
@@ -21,8 +23,8 @@ function CostRow({ line, update }: { line: Line, update: (price?: number) => voi
     </div>
     <span className="quantity">× {line.quantity}</span>
     <div className="price-input">
-      <input type="number" step=".01" min="0" max="100000000" placeholder="Add price"
-        aria-label={line.name + ' unit price in PLN'} key={line.price ?? 'unpriced'} defaultValue={line.price}
+      <input type="number" step=".01" min="0" max="100000000" placeholder={t('Add price')}
+        aria-label={t('{name} unit price in PLN', { name: line.name })} key={line.price ?? 'unpriced'} defaultValue={line.price}
         onKeyDown={event => {
           if (event.key === 'Enter') event.currentTarget.blur()
         }}
@@ -36,45 +38,49 @@ function CostRow({ line, update }: { line: Line, update: (price?: number) => voi
           update(price === line.defaultPrice ? undefined : price)
         }}/>
       {line.override && line.defaultPrice !== undefined && <IconButton icon={RotateCcw} size={14}
-        label={'Restore ' + line.name + ' price'} onClick={() => update()}/>}
+        label={t('Restore {name} price', { name: line.name })} onClick={() => update()}/>}
     </div>
     <strong>{total === undefined ? '—' : pln.format(total)}</strong>
   </div>
 }
 
 export function Shopping({ design, commit, close }: Props) {
+  const lang = useLang()
   const { furniture, fittings, flooring, total, missing } = shoppingList(design)
   const [unpriced, setUnpriced] = useState(false)
   const sections = [['Furniture', furniture], ['Fixtures & decor', fittings], ['Flooring packs', flooring]] as const
   function download() {
     const link = document.createElement('a')
-    link.download = 'Apartment shopping list.csv'
+    link.download = t('Apartment shopping list') + '.csv'
     link.href = URL.createObjectURL(new Blob([shoppingCSV(design)], { type: 'text/csv;charset=utf-8' }))
     link.click()
     window.setTimeout(() => URL.revokeObjectURL(link.href), 5000)
   }
 
-  return <Dialog title="Shopping list" className="shopping" close={close}>
-    <p className="dialog-note">Edit any unit price in PLN. Enter 0 for items you own. Blank prices are excluded. Catalog prices checked {priceDate}.</p>
+  const priceChecked = lang === 'pl'
+    ? new Intl.DateTimeFormat('pl-PL', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(2026, 11, 13))
+    : priceDate
+  return <Dialog title={t('Shopping list')} className="shopping" close={close}>
+    <p className="dialog-note">{t('Edit any unit price in PLN. Enter 0 for items you own. Blank prices are excluded. Catalog prices checked {date}.', { date: priceChecked })}</p>
     <div className="list-tools">
-      <label><input type="checkbox" checked={unpriced} onChange={event => setUnpriced(event.target.checked)}/>Missing prices only</label>
-      <button className="text-button" onClick={download}><Download size={15}/>Export CSV</button>
+      <label><input type="checkbox" checked={unpriced} onChange={event => setUnpriced(event.target.checked)}/>{t('Missing prices only')}</label>
+      <button className="text-button" onClick={download}><Download size={15}/>{t('Export CSV')}</button>
     </div>
-    <div className="cost-header"><span>Item</span><span>Qty</span><span>Unit price (PLN)</span><span>Cost</span></div>
-    {unpriced && !missing && <p className="dialog-note">All items have prices.</p>}
+    <div className="cost-header"><span>{t('Item')}</span><span>{t('Qty')}</span><span>{t('Unit price (PLN)')}</span><span>{t('Cost')}</span></div>
+    {unpriced && !missing && <p className="dialog-note">{t('All items have prices.')}</p>}
     {sections.map(([title, lines]) => {
       const shown = unpriced ? lines.filter(line => line.price === undefined) : lines
       if (!shown.length) return null
       return <section key={title}>
-        <h3>{title}</h3>
+        <h3>{t(title)}</h3>
         {shown.map(line => <CostRow line={line} key={line.ids?.[0] ?? line.fixture ?? line.floor}
           update={price => commit(setPrice(design, line, price))}/>)}
       </section>
     })}
     <div className="bill-total">
       <div>
-        <strong>{missing ? 'Priced subtotal' : 'Total'}</strong>
-        <p>{missing ? missing + (missing === 1 ? ' line needs' : ' lines need') + ' a price' : 'All items included'}</p>
+        <strong>{missing ? t('Priced subtotal') : t('Total')}</strong>
+        <p>{missing ? phrase(missing, missing === 1 ? '{n} line needs a price' : '{n} lines need a price', ['{n} pozycja wymaga ceny', '{n} pozycje wymagają ceny', '{n} pozycji wymaga ceny']) : t('All items included')}</p>
       </div>
       <strong>{pln.format(total)}</strong>
     </div>

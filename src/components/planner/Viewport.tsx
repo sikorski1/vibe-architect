@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { Apartment, type SceneEvents, type SceneState } from '../../scene/Apartment.ts'
 import { Materials } from '../../scene/materials.ts'
+import { t } from '../../i18n.ts'
 import { controls } from '../../scene/camera/controls.ts'
 
 interface Props {
@@ -48,10 +49,10 @@ export function Viewport({ editor, state, events }: Props) {
   }, [editor, state, events, status])
 
   return <>
-    <canvas className="viewport" ref={canvas} tabIndex={0} aria-label="Apartment planner. Drag furniture to move it. Drag empty space to adjust the view." />
+    <canvas className="viewport" ref={canvas} tabIndex={0} aria-label={t('Apartment planner. Drag furniture to move it. Drag empty space to adjust the view.')} />
     <canvas className="plan-overlay" aria-hidden ref={overlay} hidden={state.mode !== 'plan' || !state.dimensions}/>
     {status !== 'ready' && <div role="status" className="loading">
-      {status === 'error' ? 'Unable to display the apartment. Check WebGL and reload.' : 'Loading apartment…'}
+      {status === 'error' ? t('Unable to display the apartment. Check WebGL and reload.') : t('Loading apartment…')}
     </div>}
   </>
 }

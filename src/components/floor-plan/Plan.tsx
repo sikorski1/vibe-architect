@@ -4,6 +4,7 @@ import { fixtureRect, radiators, partitions, roomAt, roomIds, rooms, type Rect, 
 import { isRug, itemProduct, type Item } from '../../data/catalog.ts'
 import type { Design } from '../../data/design.ts'
 import { floorPreview, floors, paintSurfaces, wallColor, type Finish } from '../../data/finishes.ts'
+import { t } from '../../i18n.ts'
 import { doorSwings } from '../../scene/rooms/measurements.ts'
 
 function Block({ rect: [left, top, right, bottom] }: { rect: Rect }) {
@@ -86,7 +87,7 @@ export function PlanDrawing({ design, room, selected }: { design: Design, room?:
 }
 
 export function MiniMap({ design, room, onClick }: { design: Design, room: Scope, onClick: () => void }) {
-  return <button type="button" className="minimap surface" title="Open floor plan" aria-label="Open floor plan" onClick={onClick}>
+  return <button type="button" className="minimap surface" title={t('Open floor plan')} aria-label={t('Open floor plan')} onClick={onClick}>
     <PlanDrawing design={design} room={room}/>
     <Expand size={14} className="expand-map" />
   </button>

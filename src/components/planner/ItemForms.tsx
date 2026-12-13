@@ -4,15 +4,16 @@ import { itemProduct, products, shapes, type CustomProduct, type Item } from '..
 import { pln } from '../../data/budget.ts'
 import type { Design } from '../../data/design.ts'
 import { directions, placementIssue, positionFromWall, wallDistance, type Side } from '../../data/placement.ts'
+import { t, translateIssue } from '../../i18n.ts'
 import { PlanDrawing } from '../floor-plan/Plan.tsx'
 import { Thumbnail } from '../hud/Inspector.tsx'
 import { Dialog } from './Dialog.tsx'
 
 function Price({ item }: {item?: Item}) {
   const standard = item && item.model !== 'custom' ? products[item.model].price : undefined
-  return <label>Unit price (PLN)
+  return <label>{t('Unit price (PLN)')}
     <input name="price" type="number" step=".01" min={0} max={1e8} defaultValue={item?.price ?? standard}
-      placeholder={standard === undefined ? 'Optional' : pln.format(standard)}/>
+      placeholder={standard === undefined ? t('Optional') : pln.format(standard)}/>
   </label>
 }
 
@@ -27,9 +28,9 @@ export function CustomItem({ item, replacing, close, apply }: CustomProps) {
   const product = item?.custom
   const [shape, setShape] = useState<CustomProduct['type']>(product?.type ?? 'Block')
   const [error, setError] = useState('')
-  return <Dialog title={item ? 'Edit custom furniture' : 'Custom furniture'} close={close}>
-    <p className="dialog-note">{replacing ? 'Replace ' + itemProduct(replacing).name + ' at the same center and angle.' :
-      'Use outside measurements in centimeters. The 3D shape is a scale preview.'}</p>
+  return <Dialog title={t(item ? 'Edit custom furniture' : 'Custom furniture')} close={close}>
+    <p className="dialog-note">{replacing ? t('Replace {name} at the same center and angle.', { name: itemProduct(replacing).name }) :
+      t('Use outside measurements in centimeters. The 3D shape is a scale preview.')}</p>
     <form className="item-form" onSubmit={event => {
       event.preventDefault()
       const data = new FormData(event.currentTarget)
@@ -46,23 +47,23 @@ export function CustomItem({ item, replacing, close, apply }: CustomProps) {
       if (problem) setError(problem)
       else close()
     }}>
-      <label>Item name<input name="name" required maxLength={60} defaultValue={product?.name} placeholder="e.g. Oak desk"/></label>
+      <label>{t('Item name')}<input name="name" required maxLength={60} defaultValue={product?.name} placeholder={t('e.g. Oak desk')}/></label>
       <div className="field-grid">
-        <label>Brand<input name="brand" maxLength={40} defaultValue={product?.brand} placeholder="Optional"/></label>
-        <label>Shape<select name="shape" value={shape} onChange={event => setShape(event.target.value as CustomProduct['type'])}>
-          {shapes.map(type => <option key={type}>{type}</option>)}
+        <label>{t('Brand')}<input name="brand" maxLength={40} defaultValue={product?.brand} placeholder={t('Optional')}/></label>
+        <label>{t('Shape')}<select name="shape" value={shape} onChange={event => setShape(event.target.value as CustomProduct['type'])}>
+          {shapes.map(type => <option key={type} value={type}>{t(type)}</option>)}
         </select></label>
       </div>
       <div className="field-grid sizes">
-        {(['width', 'depth', 'height'] as const).map(field => <label key={field}>{field[0].toUpperCase() + field.slice(1)} (cm)
+        {(['width', 'depth', 'height'] as const).map(field => <label key={field}>{t(field === 'width' ? 'Width (cm)' : field === 'depth' ? 'Depth (cm)' : 'Height (cm)')}
           <input type="number" name={field} required min={.1} step=".1" max={field === 'height' ? 265 : 1200}
             defaultValue={product?.[field]} placeholder={field === 'width' ? '120' : field === 'depth' ? '60' : shape === 'Rug' ? '1' : '75'}/>
         </label>)}
       </div>
       <Price item={item}/>
-      <label>Product link<input name="url" type="url" placeholder="https://" defaultValue={product?.url}/></label>
-      {error && <p className="form-error" role="alert">{error}</p>}
-      <button type="submit" className="primary">{item ? 'Save changes' : replacing ? 'Replace furniture' : 'Add furniture'}</button>
+      <label>{t('Product link')}<input name="url" type="url" placeholder="https://" defaultValue={product?.url}/></label>
+      {error && <p className="form-error" role="alert">{translateIssue(error)}</p>}
+      <button type="submit" className="primary">{t(item ? 'Save changes' : replacing ? 'Replace furniture' : 'Add furniture')}</button>
     </form>
   </Dialog>
 }
@@ -92,13 +93,13 @@ export function Position({ item, design, apply, editCustom, close }: PositionPro
   const issue = placementIssue(next, design.items, design.fixtures) ||
     (missed ? 'These distances cannot be reached together. Check the nearest partition.' : null)
   const preview = { ...design, items: design.items.map(i => i.id === item.id ? next : i) }
-  return <Dialog title="Position & price" close={close}>
+  return <Dialog title={t('Position & price')} close={close}>
     <div className="item-summary">
       <Thumbnail item={item}/>
       <div><strong>{product.name}</strong>
-        <p>{product.type} · {product.width} × {product.depth} × {product.height} cm</p>
+        <p>{t(product.type)} · {product.width} × {product.depth} × {product.height} cm</p>
       </div>
-      {item.custom ? <button className="text-button" onClick={editCustom}><Pencil size={14}/>Edit size</button> :
+      {item.custom ? <button className="text-button" onClick={editCustom}><Pencil size={14}/>{t('Edit size')}</button> :
         <a href={product.url} target="_blank" rel="noreferrer">{product.brand}<ArrowUpRight size={14}/></a>}
     </div>
     <form className="item-form" onSubmit={event => {
@@ -111,21 +112,21 @@ export function Position({ item, design, apply, editCustom, close }: PositionPro
       <div className="position-plan">
         <PlanDrawing design={preview} selected={item.id}/>
       </div>
-      <p className="dialog-note">Set one gap per axis from the nearest wall or partition in this plan. Furniture and radiators still need clearance.</p>
+      <p className="dialog-note">{t('Set one gap per axis from the nearest wall or partition in this plan. Furniture and radiators still need clearance.')}</p>
       <div className="field-grid">
-        {sides.map(side => <label key={side}>{side} wall (cm)
+        {sides.map(side => <label key={side}>{t(side + ' wall (cm)')}
           <input type="number" min={0} max={1200} required step="any"
             value={gaps[side] ?? +(wallDistance(next, side) * 100).toFixed(2)}
             onChange={event => setGaps({ ...gaps, [side]: event.target.value, [opposite[side]]: undefined })}/>
         </label>)}
-        <label>Clockwise angle (°)
+        <label>{t('Clockwise angle (°)')}
           <input type="number" min="0" max="360" step="1" value={angle ?? (360 - item.angle) % 360}
             onChange={event => setAngle(event.target.value)} required/>
         </label>
         <Price item={item}/>
       </div>
-      {issue && <p className="form-error" role="alert">{issue}</p>}
-      <button type="submit" className="primary" disabled={!!issue}>Apply changes</button>
+      {issue && <p className="form-error" role="alert">{translateIssue(issue)}</p>}
+      <button type="submit" className="primary" disabled={!!issue}>{t('Apply changes')}</button>
     </form>
   </Dialog>
 }

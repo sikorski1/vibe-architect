@@ -1,3 +1,4 @@
+import { t } from '../../i18n.ts'
 import { Dialog } from '../planner/Dialog.tsx'
 
 const guide = [
@@ -18,11 +19,11 @@ const guide = [
 ]
 
 export function Help({ close }: {close: () => void}) {
-  return <Dialog title="Planner controls" close={close} className="help-dialog">
+  return <Dialog title={t('Planner controls')} close={close} className="help-dialog">
     <div className="help-content">
-      <dl>{guide.map(([action, key]) => <div key={action}><dt>{action}</dt><dd>{key}</dd></div>)}</dl>
-      <p>Furniture sizes show width × depth × height. Red outlines mark blocked space. In Floor plan, select an item to measure from each side’s midpoint to the next wall, fixture or furniture footprint.</p>
-      <p>Dimensions are estimates from the drawing. Check clearances on site before ordering.</p>
+      <dl>{guide.map(([action, key]) => <div key={action}><dt>{t(action)}</dt><dd>{t(key)}</dd></div>)}</dl>
+      <p>{t('Furniture sizes show width × depth × height. Red outlines mark blocked space. In Floor plan, select an item to measure from each side’s midpoint to the next wall, fixture or furniture footprint.')}</p>
+      <p>{t('Dimensions are estimates from the drawing. Check clearances on site before ordering.')}</p>
     </div>
   </Dialog>
 }

@@ -1,6 +1,7 @@
 import { ArrowLeftRight, ArrowUpRight, Box, Check, Copy, Palette, RotateCcw, RotateCw, SlidersHorizontal, Trash2, X } from 'lucide-react'
 import { pln } from '../../data/budget.ts'
 import { itemPrice, itemProduct, productPhoto, type Item } from '../../data/catalog.ts'
+import { t } from '../../i18n.ts'
 import { IconButton } from './IconButton.tsx'
 
 interface Props {
@@ -26,33 +27,33 @@ export function Inspector({ item, edit, remove, duplicate, close, colorOpen, tog
   const product = itemProduct(item)
   const price = itemPrice(item)
   const rotate = (by: number) => edit({ ...item, angle: (item.angle + by + 360) % 360 })
-  return <section className="inspector surface" aria-label="Selected furniture">
+  return <section className="inspector surface" aria-label={t('Selected furniture')}>
     <div className="product-info">
       <Thumbnail item={item}/>
       <div>
-        {product.url ? <a href={product.url} target="_blank" rel="noreferrer" title={'View at ' + (product.brand || 'store')}>
+        {product.url ? <a href={product.url} target="_blank" rel="noreferrer" title={t('View at {brand}', { brand: product.brand || t('store') })}>
           <strong>{product.name}</strong><ArrowUpRight size={14}/></a> : <strong>{product.name}</strong>}
-        <button className="item-price" onClick={position}>{price === undefined ? 'Set price' : pln.format(price)}</button>
+        <button className="item-price" onClick={position}>{price === undefined ? t('Set price') : pln.format(price)}</button>
         <small>{product.width} × {product.depth} × {product.height} cm</small>
       </div>
     </div>
     <div className="inspect-actions">
-      <IconButton label="Position & price" icon={SlidersHorizontal} onClick={position}/>
-      <IconButton label="Replace furniture" icon={ArrowLeftRight} onClick={replace}/>
-      <IconButton label="Rotate left" icon={RotateCcw} onClick={() => rotate(90)}/>
-      <button className="angle" onClick={position} title="Set angle">{(360 - item.angle) % 360}°</button>
-      <IconButton label="Rotate right" icon={RotateCw} onClick={() => rotate(-90)}/>
+      <IconButton label={t('Position & price')} icon={SlidersHorizontal} onClick={position}/>
+      <IconButton label={t('Replace furniture')} icon={ArrowLeftRight} onClick={replace}/>
+      <IconButton label={t('Rotate left')} icon={RotateCcw} onClick={() => rotate(90)}/>
+      <button className="angle" onClick={position} title={t('Set angle')}>{(360 - item.angle) % 360}°</button>
+      <IconButton label={t('Rotate right')} icon={RotateCw} onClick={() => rotate(-90)}/>
       <div className="anchor" data-menu="color">
-        <IconButton label="Furniture color" icon={Palette} aria-expanded={colorOpen} onClick={toggleColor}/>
+        <IconButton label={t('Furniture color')} icon={Palette} aria-expanded={colorOpen} onClick={toggleColor}/>
         {colorOpen && <div className="item-colors surface">
           {choices.map(color => <button key={color} style={{ backgroundColor: color }} onClick={() => edit({ ...item, color })}
-            aria-label={'Color ' + color} aria-pressed={color === item.color}>{color === item.color && <Check size={14}/>}</button>)}
-          <button className="text-button" onClick={() => edit({ ...item, color: undefined })}>Use default color</button>
+            aria-label={t('Color {color}', { color })} aria-pressed={color === item.color}>{color === item.color && <Check size={14}/>}</button>)}
+          <button className="text-button" onClick={() => edit({ ...item, color: undefined })}>{t('Use default color')}</button>
         </div>}
       </div>
-      <IconButton label="Duplicate" icon={Copy} onClick={duplicate}/>
-      <IconButton className="danger" label="Delete" icon={Trash2} onClick={remove}/>
+      <IconButton label={t('Duplicate')} icon={Copy} onClick={duplicate}/>
+      <IconButton className="danger" label={t('Delete')} icon={Trash2} onClick={remove}/>
     </div>
-    <IconButton className="deselect" label="Deselect" icon={X} size={16} onClick={close}/>
+    <IconButton className="deselect" label={t('Deselect')} icon={X} size={16} onClick={close}/>
   </section>
 }

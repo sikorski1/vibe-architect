@@ -1,3 +1,4 @@
+import { phrase, t } from '../i18n.ts'
 import { fixtures, roomArea, roomIds, type FixtureId, type Scope } from './apartment.ts'
 import { itemProduct, products } from './catalog.ts'
 import type { Design } from './design.ts'
@@ -68,19 +69,19 @@ export function shoppingList(design: Design) {
       match.ids!.push(item.id)
     } else {
       const defaultPrice = item.model === 'custom' ? undefined : products[item.model].price
-      const detail = type + ' · ' + [width, depth, height].join(' × ') + ' cm' + (item.color ? ' · ' + item.color : '')
+      const detail = t(type) + ' · ' + [width, depth, height].join(' × ') + ' cm' + (item.color ? ' · ' + item.color : '')
       groups.set(key, { name, brand, detail, url, ids: [item.id], quantity: 1, defaultPrice,
         price: item.price ?? defaultPrice, override: item.price !== undefined })
     }
   }
   const furniture = [...groups.values()]
   const fittings: Line[] = design.fixtures.map(fixture => ({
-    name: fixtures[fixture].name, brand: 'Fixtures', detail: 'Set', fixture,
+    name: t(fixtures[fixture].name), brand: t('Fixtures'), detail: t('Set'), fixture,
     price: design.fixturePrices[fixture], quantity: 1,
   }))
   const flooring: Line[] = floorOrders(design).map(({ floor, pack, packs, order }) => ({
-    name: floors[floor].name, brand: floor === 'lazaro' ? 'Weninger' : 'Flooring',
-    detail: order.toFixed(2) + ' m² · ' + pack.coverage + ' m²/pack',
+    name: t(floors[floor].name), brand: floor === 'lazaro' ? 'Weninger' : t('Flooring'),
+    detail: t('{area} m² · {coverage} m²/pack', { area: order.toFixed(2), coverage: pack.coverage }),
     url: floor === 'lazaro' ? lazaroUrl : undefined,
     price: pack.price, defaultPrice: packDefaults(floor).price, quantity: packs, floor,
     override: design.packs[floor]?.price !== undefined && design.packs[floor]?.price !== packDefaults(floor).price,
@@ -102,9 +103,9 @@ export function setPrice(design: Design, line: Line, price?: number): Design {
 export function shoppingCSV(design: Design) {
   const { lines, total, missing } = shoppingList(design)
   const rows = [
-    ['Brand', 'Item', 'Details', 'Qty', 'Unit PLN', 'Total PLN', 'Link'],
+    [t('Brand'), t('Item'), t('Details'), t('Qty'), t('Unit PLN'), t('Total PLN'), t('Link')],
     ...lines.map(line => [line.brand, line.name, line.detail, line.quantity, line.price, lineTotal(line), line.url]),
-    ['', missing ? 'Subtotal' : 'Total', missing + ' unpriced lines', '', '', total, ''],
+    ['', t(missing ? 'Subtotal' : 'Total'), phrase(missing, '{n} unpriced lines', ['{n} pozycja bez ceny', '{n} pozycje bez ceny', '{n} pozycji bez ceny']), '', '', total, ''],
   ]
   return '\uFEFF' + rows.map(row => row.map(value => {
     if (typeof value === 'number') return String(value).replace('.', ',')

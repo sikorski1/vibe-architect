@@ -17,6 +17,8 @@ import type { Apartment, SceneState } from './scene/Apartment.ts'
 import type { Mode } from './scene/camera/View.ts'
 import type { LightMode } from './scene/lighting/studio.ts'
 import type { WallMode } from './scene/rooms/walls.ts'
+import { t, translateIssue } from './i18n.ts'
+import { useLang } from './useLang.ts'
 import './App.css'
 import './components/redesign/Panel.css'
 import './components/planner/Planning.css'
@@ -57,11 +59,12 @@ function App() {
   const [modal, setModal] = useState<Modal | null>(null)
   const [message, setMessage] = useState('')
   const [saved, setSaved] = useState(true)
+  const lang = useLang()
   const file = useRef<HTMLInputElement>(null)
   const editor = useRef<Apartment>(null)
   const timer = useRef<number>(0)
   const item = design.items.find(i => i.id === selected)
-  const state: SceneState = { design, mode, room, walls, light, orientation, snap, selected, dimensions }
+  const state: SceneState = { design, mode, room, walls, light, orientation, snap, selected, dimensions, lang }
 
   function commit(action: Action) {
     const next = historyReducer(history, action)
@@ -182,7 +185,7 @@ function App() {
   function download() {
     setMenu(null)
     const link = document.createElement('a')
-    link.download = 'My apartment.json'
+    link.download = t('My apartment') + '.json'
     link.href = URL.createObjectURL(new Blob([JSON.stringify(design, null, 2)], { type: 'application/json' }))
     link.click()
     window.setTimeout(() => URL.revokeObjectURL(link.href), 5000)
@@ -269,7 +272,7 @@ function App() {
         : <Looks finishes={design.finishes} room={room} choose={look => commit(applyFinish(design, room, look))}
           colors={() => setTab('colors')} floors={() => setTab('floors')}/>}
       </div>
-      {message && <div role="status" className="toast">{message}</div>}
+      {message && <div role="status" className="toast">{translateIssue(message)}</div>}
     </main>
     {tab && <Panel tab={tab} show={setTab} room={room} focus={focus} design={design}
       selected={item} select={id => { select(id); if (matchMedia('(max-width: 860px)').matches) setTab(null) }}
